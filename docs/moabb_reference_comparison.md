@@ -2,6 +2,28 @@
 
 The repository includes `scripts/compare_benchmark.py`, but intentionally does not ship hand-entered reference scores. MOABB results depend on the exact dataset snapshot, paradigm, preprocessing, pipeline, and evaluation splitter. A comparison is valid only when those details match.
 
+## Like-for-like reference computed locally (recommended first check)
+
+`scripts/run_moabb_reference.py` runs MOABB's own `WithinSessionEvaluation` on
+`BNCI2014_001` with the same paradigm settings and the same pipeline objects used by
+`run_within_session.py`. Because pipelines and preprocessing are identical, any gap
+between the two tables comes from the evaluation code itself (splits, epoching, label
+mapping). This is the week-14 check: investigate any model-level mean gap above three
+percentage points before trusting other results.
+
+```bash
+uv run python scripts/run_moabb_reference.py
+uv run python scripts/compare_benchmark.py \
+  --observed results/tables/within_session_classical_subject_summary.csv \
+  --reference results/tables/moabb_reference_within_session.csv
+```
+
+MOABB draws its own cross-validation folds, so per-subject differences of a few points
+are expected; model-level means should agree closely. A provenance JSON (MOABB version,
+seed, config hash) is written next to the reference table.
+
+## Published MOABB benchmark tables (second check)
+
 Create a reference CSV with at least these columns:
 
 ```csv

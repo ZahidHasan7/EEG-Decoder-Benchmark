@@ -88,3 +88,34 @@ def test_positive_and_negative_control_cross_subject(config):
     shuffled = run_classical_loso(_planted(config, shuffle_labels=True), None, False, config.models)
     assert (real.groupby("model").accuracy.mean() > 0.6).all()
     assert (shuffled.groupby("model").accuracy.mean().sub(CHANCE).abs() < 0.12).all()
+
+
+def test_moabb_reference_script_schema(config):
+    import importlib.util
+    from pathlib import Path
+
+    fake = pytest.importorskip("moabb.datasets.fake")
+    path = Path(__file__).resolve().parents[1] / "scripts" / "run_moabb_reference.py"
+    spec = importlib.util.spec_from_file_location("run_moabb_reference", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    cfg = replace(
+        config,
+        dataset=replace(config.dataset, subjects=(1, 2)),
+        preprocessing=replace(config.preprocessing, tmax=2.0),
+    )
+    dataset = fake.FakeDataset(
+        event_list=tuple(cfg.dataset.classes),
+        n_subjects=2,
+        n_sessions=2,
+        n_runs=1,
+        channels=tuple(cfg.dataset.channels),
+        sfreq=250,
+        duration=60,
+        n_events=40,
+        seed=0,
+    )
+    summary = module.moabb_reference(cfg, dataset)
+    assert list(summary.columns) == ["model", "subject", "accuracy"]
+    assert set(summary.model) == {"csp_lda", "tangent_logistic"}
+    assert sorted(summary.subject.unique()) == [1, 2]
