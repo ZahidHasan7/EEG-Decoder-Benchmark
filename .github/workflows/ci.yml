@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      # CPU-only torch keeps the job small; EEGNet tests still run.
+      - run: uv sync --locked --all-groups --extra plots
+      - run: uv pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - run: uv pip install "braindecode>=1.0"
+      - run: uv run ruff check src tests scripts
+      - run: uv run ruff format --check src tests scripts
+      - name: Tests (offline; no dataset download)
+        run: |
+          mkdir -p "$RUNNER_TEMP/mne_data"
+          MNE_DATA="$RUNNER_TEMP/mne_data" uv run pytest -q
