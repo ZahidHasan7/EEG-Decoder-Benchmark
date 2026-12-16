@@ -1,0 +1,5 @@
+base_config: default.yaml
+protocols: [loso_source_only, loso_unlabeled_calibration]
+calibration_fraction: 0.2
+models: [csp_lda, tangent_logistic, eegnet]
+alignment: [none, euclidean]

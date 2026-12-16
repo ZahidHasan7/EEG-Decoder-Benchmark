@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eeg-decoder-benchmark"
+version = "0.2.0"
+description = "Leakage-resistant benchmark of classical and deep EEG motor-imagery decoders"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "moabb>=1.2", "mne>=1.7", "numpy>=1.26", "scipy>=1.11", "pandas>=2.1", "scikit-learn>=1.4", "pyriemann>=0.6", "pyyaml>=6", "statsmodels>=0.14", "tabulate>=0.9",
+]
+
+[project.optional-dependencies]
+deep = ["torch>=2.2", "braindecode>=1.0"]
+plots = ["matplotlib>=3.8", "seaborn>=0.13"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eeg_decoder_benchmark"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

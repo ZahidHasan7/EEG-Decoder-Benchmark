@@ -1,0 +1,37 @@
+# Single source of truth for data handling and splitting. All keys are required.
+dataset:
+  code: BNCI2014-001          # MOABB code of moabb.datasets.BNCI2014_001
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  sessions: ["0train", "1test"]
+  runs_per_session: 6
+  trials_per_run_per_class: 12
+  classes: [left_hand, right_hand, feet, tongue]   # order defines integer labels 0..3
+  channels: [Fz, FC3, FC1, FCz, FC2, FC4, C5, C3, C1, Cz, C2, C4, C6,
+             CP3, CP1, CPz, CP2, CP4, P1, Pz, P2, POz]
+  sfreq: 250.0
+preprocessing:
+  fmin: 8.0                   # MOABB MotorImagery default
+  fmax: 32.0
+  tmin: 0.0                   # relative to MOABB's [2, 6] s task interval
+  tmax: null                  # null = end of that interval
+  baseline: null
+  resample: null
+within_session:
+  n_folds: 5
+  seed: 42
+cross_subject:
+  calibration_fraction: 0.2
+models:
+  csp_components: 6
+  covariance_estimator: oas
+  logistic_c: 1.0
+  eegnet_seeds: [11, 23, 37, 53, 71]
+  eegnet_epochs: 100
+  eegnet_batch_size: 64
+  eegnet_learning_rate: 0.001
+  eegnet_weight_decay: 0.0001
+  eegnet_patience: 15
+  ea_regularization: 0.000001
+paths:
+  cache_dir: data_cache
+  results_dir: results

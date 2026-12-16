@@ -1,0 +1,18 @@
+csp_lda:
+  n_components: 6
+  lda_solver: lsqr
+  lda_shrinkage: auto
+tangent_logistic:
+  covariance_estimator: oas
+  metric: riemann
+  regularization_C: 1.0
+  max_iter: 2000
+eegnet:
+  epochs: 100
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  patience: 15
+  seeds: [11, 23, 37, 53, 71]
+euclidean_alignment:
+  covariance_regularization: 0.000001

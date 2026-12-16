@@ -1,0 +1,5 @@
+base_config: default.yaml
+protocol: within_session
+n_folds: 5
+seed: 42
+models: [csp_lda, tangent_logistic, eegnet]
