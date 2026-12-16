@@ -1,5 +1,7 @@
 """Braindecode EEGNet factory with version-tolerant constructor validation."""
+
 from __future__ import annotations
+
 import inspect
 
 
@@ -21,5 +23,8 @@ def build_eegnet(n_channels: int, n_classes: int, n_times: int, **overrides):
     candidates.update(overrides)
     unsupported = set(candidates) - set(params)
     if unsupported:
-        raise RuntimeError(f"Installed Braindecode EEGNet API does not accept: {sorted(unsupported)}; signature={signature}")
+        raise RuntimeError(
+            f"Installed Braindecode EEGNet API does not accept: {sorted(unsupported)}; "
+            f"signature={signature}"
+        )
     return EEGNet(**candidates)

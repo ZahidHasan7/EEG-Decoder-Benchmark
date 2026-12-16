@@ -1,4 +1,5 @@
 """Generate participant-level, protocol and confusion-matrix plots."""
+
 import argparse
 import json
 from pathlib import Path

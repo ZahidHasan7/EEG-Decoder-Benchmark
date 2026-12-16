@@ -18,7 +18,17 @@ from ..config import Config
 from .preprocessing import build_paradigm
 
 LOGGER = logging.getLogger(__name__)
-PACKAGES = ("moabb", "mne", "numpy", "scipy", "pandas", "scikit-learn", "pyriemann", "torch", "braindecode")
+PACKAGES = (
+    "moabb",
+    "mne",
+    "numpy",
+    "scipy",
+    "pandas",
+    "scikit-learn",
+    "pyriemann",
+    "torch",
+    "braindecode",
+)
 
 
 @dataclass
@@ -65,8 +75,12 @@ def concatenate(parts: list[EpochData]) -> EpochData:
 
 
 def _versions() -> dict[str, str]:
-    out = {"python": platform.python_version(), "platform": platform.platform(),
-           "machine": platform.machine(), "processor": platform.processor()}
+    out = {
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "processor": platform.processor(),
+    }
     for name in PACKAGES:
         try:
             out[name] = version(name)

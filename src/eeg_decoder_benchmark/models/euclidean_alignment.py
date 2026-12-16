@@ -1,5 +1,7 @@
 """Subject-wise Euclidean Alignment (EA) using permitted unlabeled data only."""
+
 from __future__ import annotations
+
 import numpy as np
 
 
@@ -12,6 +14,7 @@ def _matrix_inverse_sqrt(matrix: np.ndarray, regularization: float) -> np.ndarra
 
 class EuclideanAligner:
     """Whiten each subject using mean trial covariance from that subject's allowed data."""
+
     def __init__(self, regularization: float = 1e-6):
         if regularization <= 0:
             raise ValueError("regularization must be positive")
@@ -19,7 +22,7 @@ class EuclideanAligner:
         self.reference_: np.ndarray | None = None
         self.transform_: np.ndarray | None = None
 
-    def fit(self, X_unlabeled: np.ndarray) -> "EuclideanAligner":
+    def fit(self, X_unlabeled: np.ndarray) -> EuclideanAligner:
         X = np.asarray(X_unlabeled, dtype=np.float64)
         if X.ndim != 3 or X.shape[0] < 2:
             raise ValueError("Expected at least two trials with shape (trials, channels, samples)")
@@ -43,8 +46,12 @@ class EuclideanAligner:
 
 
 def align_subject_partitions(
-    X: np.ndarray, metadata, train_indices: np.ndarray, calibration_indices: np.ndarray,
-    evaluation_indices: np.ndarray, regularization: float = 1e-6,
+    X: np.ndarray,
+    metadata,
+    train_indices: np.ndarray,
+    calibration_indices: np.ndarray,
+    evaluation_indices: np.ndarray,
+    regularization: float = 1e-6,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Align source subjects from their training trials and target from unlabeled calibration.
 
@@ -94,42 +101,58 @@ def align_subject_partitions(
 
 
 def align_eegnet_partitions(
-    X: np.ndarray, metadata, source_fit_indices: np.ndarray, source_validation_indices: np.ndarray,
-    target_calibration_indices: np.ndarray, target_evaluation_indices: np.ndarray,
+    X: np.ndarray,
+    metadata,
+    source_fit_indices: np.ndarray,
+    source_validation_indices: np.ndarray,
+    target_calibration_indices: np.ndarray,
+    target_evaluation_indices: np.ndarray,
     regularization: float = 1e-6,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """EA variant that fits source transforms on model-fit trials, not validation trials."""
-    fit_idx=np.asarray(source_fit_indices,dtype=int)
-    val_idx=np.asarray(source_validation_indices,dtype=int)
-    cal_idx=np.asarray(target_calibration_indices,dtype=int)
-    eval_idx=np.asarray(target_evaluation_indices,dtype=int)
-    if any(np.intersect1d(a,b).size for a,b in ((fit_idx,val_idx),(fit_idx,eval_idx),(val_idx,eval_idx),(cal_idx,eval_idx))):
+    fit_idx = np.asarray(source_fit_indices, dtype=int)
+    val_idx = np.asarray(source_validation_indices, dtype=int)
+    cal_idx = np.asarray(target_calibration_indices, dtype=int)
+    eval_idx = np.asarray(target_evaluation_indices, dtype=int)
+    if any(
+        np.intersect1d(a, b).size
+        for a, b in (
+            (fit_idx, val_idx),
+            (fit_idx, eval_idx),
+            (val_idx, eval_idx),
+            (cal_idx, eval_idx),
+        )
+    ):
         raise ValueError("Fit, validation, calibration and evaluation partitions must be disjoint")
-    fit_out=np.empty_like(X[fit_idx],dtype=np.float32)
-    val_out=np.empty_like(X[val_idx],dtype=np.float32)
-    eval_out=np.empty_like(X[eval_idx],dtype=np.float32)
-    fit_subjects=metadata.iloc[fit_idx].subject.to_numpy()
-    val_subjects=metadata.iloc[val_idx].subject.to_numpy()
-    if set(val_subjects)-set(fit_subjects):
+    fit_out = np.empty_like(X[fit_idx], dtype=np.float32)
+    val_out = np.empty_like(X[val_idx], dtype=np.float32)
+    eval_out = np.empty_like(X[eval_idx], dtype=np.float32)
+    fit_subjects = metadata.iloc[fit_idx].subject.to_numpy()
+    val_subjects = metadata.iloc[val_idx].subject.to_numpy()
+    if set(val_subjects) - set(fit_subjects):
         raise ValueError("Every source validation subject must have source fit trials")
     for subject in np.unique(fit_subjects):
-        fit_local=np.flatnonzero(fit_subjects==subject)
-        val_local=np.flatnonzero(val_subjects==subject)
-        aligner=EuclideanAligner(regularization).fit(X[fit_idx[fit_local]])
-        fit_out[fit_local]=aligner.transform(X[fit_idx[fit_local]])
-        if len(val_local): val_out[val_local]=aligner.transform(X[val_idx[val_local]])
-    calibration_subjects=metadata.iloc[cal_idx].subject.to_numpy()
-    evaluation_subjects=metadata.iloc[eval_idx].subject.to_numpy()
-    if len(np.unique(calibration_subjects)) != 1 or set(evaluation_subjects) != set(calibration_subjects):
+        fit_local = np.flatnonzero(fit_subjects == subject)
+        val_local = np.flatnonzero(val_subjects == subject)
+        aligner = EuclideanAligner(regularization).fit(X[fit_idx[fit_local]])
+        fit_out[fit_local] = aligner.transform(X[fit_idx[fit_local]])
+        if len(val_local):
+            val_out[val_local] = aligner.transform(X[val_idx[val_local]])
+    calibration_subjects = metadata.iloc[cal_idx].subject.to_numpy()
+    evaluation_subjects = metadata.iloc[eval_idx].subject.to_numpy()
+    if len(np.unique(calibration_subjects)) != 1 or set(evaluation_subjects) != set(
+        calibration_subjects
+    ):
         raise ValueError("Calibration and evaluation must belong to the same held-out subject")
-    cal_sessions=metadata.iloc[cal_idx].session.to_numpy()
-    eval_sessions=metadata.iloc[eval_idx].session.to_numpy()
+    cal_sessions = metadata.iloc[cal_idx].session.to_numpy()
+    eval_sessions = metadata.iloc[eval_idx].session.to_numpy()
     if set(eval_sessions) != set(cal_sessions):
         raise ValueError("Every target evaluation session must have calibration trials")
     for session in np.unique(cal_sessions):
-        cal_local=np.flatnonzero(cal_sessions==session)
-        eval_local=np.flatnonzero(eval_sessions==session)
-        if not len(eval_local): continue
-        aligner=EuclideanAligner(regularization).fit(X[cal_idx[cal_local]])
-        eval_out[eval_local]=aligner.transform(X[eval_idx[eval_local]])
-    return fit_out,val_out,eval_out
+        cal_local = np.flatnonzero(cal_sessions == session)
+        eval_local = np.flatnonzero(eval_sessions == session)
+        if not len(eval_local):
+            continue
+        aligner = EuclideanAligner(regularization).fit(X[cal_idx[cal_local]])
+        eval_out[eval_local] = aligner.transform(X[eval_idx[eval_local]])
+    return fit_out, val_out, eval_out
