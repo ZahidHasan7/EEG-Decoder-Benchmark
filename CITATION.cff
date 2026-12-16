@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata in this file."
+title: "Benchmarking Classical and Deep Learning EEG Decoders for Motor Imagery"
+type: software
+version: 0.2.0
+authors:
+  - family-names: "Project"
+    given-names: "Maintainer"
+    affiliation: "Please replace with the repository author's preferred attribution"
