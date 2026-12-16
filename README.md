@@ -2,6 +2,17 @@
 
 Research-grade, offline comparison of **CSP + LDA**, **Riemannian tangent-space + logistic regression**, and **EEGNet** on BCI Competition IV Dataset 2a through MOABB (`BNCI2014_001`). The project separates within-session performance from leave-one-subject-out (LOSO) generalization and evaluates Euclidean Alignment (EA) only under a declared unlabeled-target-calibration protocol.
 
+## Summary
+
+| | |
+| --- | --- |
+| **Question** | How much do CSP+LDA, tangent-space+LR and EEGNet lose when moving from within-session to cross-subject (LOSO) motor-imagery decoding, and does Euclidean Alignment recover it? |
+| **Data** | BCI Competition IV 2a (MOABB `BNCI2014_001`): 9 participants, 2 sessions, 22 channels, 4 classes |
+| **Splits** | Within-session stratified 5-fold; LOSO source-only; LOSO with 20% unlabeled target calibration (± EA). Leakage guards are unit-tested. |
+| **Checks** | Positive and negative controls on synthetic data; a like-for-like MOABB reference computed with MOABB's own evaluation |
+| **Results** | Not yet run on the real dataset. Fill this row from `results/tables/` after `make all`. |
+| **Limitations** | 9 participants, one dataset, offline only; see `docs/limitations.md` |
+
 > **Research status:** implementation scaffold and experiment runners are provided. No real dataset validation, decoder training, or empirical results are claimed by this repository until the corresponding commands have been run successfully. Do not cite placeholder report sections as findings.
 
 ## Research questions
@@ -48,24 +59,22 @@ scripts/                   # executable experiment entry points
 
 ## Environment and installation
 
-Python 3.11 or 3.12 is supported. The dependency groups are declared in `pyproject.toml`. The included `uv.lock` predates the added statistics and deep-learning dependencies; regenerate it with `uv lock` before treating the environment as fully locked.
+Python 3.11 or 3.12 is supported. Dependencies are declared in `pyproject.toml` and locked in `uv.lock` (also exported to `requirements-lock.txt`).
 
 ```bash
-uv lock
-uv sync --all-groups
-uv run pytest
-uv run python scripts/check_device.py
+make setup     # uv sync --all-groups --extra deep --extra plots
+make check     # ruff + the offline test suite (no dataset download)
 ```
 
-For EEGNet and plots:
-
-```bash
-uv sync --all-groups --extra deep --extra plots
-```
+CI runs the same lint and tests on every push (`.github/workflows/ci.yml`).
 
 On Apple Silicon, PyTorch MPS is selected when available; CPU is the fallback. The project does not use CUDA-specific code. See [Braindecode's current EEGNet API](https://braindecode.org/stable/generated/braindecode.models.EEGNet.html) for the supported constructor and input shape `(batch, channels, time)`.
 
 ## Run the project
+
+**One command:** `make all` runs every step below in order: data validation, classical baselines, the MOABB reference and comparison, EEGNet, statistics, figures and reports. `make classical` skips EEGNet for a fast CPU-only first pass. Existing results are never overwritten unless you pass `OVERWRITE=1`.
+
+The individual steps:
 
 1. Validate/cache all subjects and create a metadata report:
 
@@ -87,7 +96,16 @@ uv run python scripts/run_cross_subject.py --protocol calibration
 uv run python scripts/run_cross_subject.py --protocol calibration --ea
 ```
 
-4. Run EEGNet with the five configured seeds:
+4. Compute the like-for-like MOABB reference and compare (see `docs/moabb_reference_comparison.md`):
+
+```bash
+uv run python scripts/run_moabb_reference.py
+uv run python scripts/compare_benchmark.py \
+  --observed results/tables/within_session_classical_subject_summary.csv \
+  --reference results/tables/moabb_reference_within_session.csv
+```
+
+5. Run EEGNet with the five configured seeds (the `--ea` run writes `eegnet_calibration_ea.csv`):
 
 ```bash
 uv run python scripts/run_eegnet.py --protocol within_session
@@ -96,15 +114,23 @@ uv run python scripts/run_eegnet.py --protocol calibration
 uv run python scripts/run_eegnet.py --protocol calibration --ea
 ```
 
-5. Analyze participant-level paired comparisons and create figures:
+6. Analyze participant-level paired comparisons and create figures. Passing several tables also tests the within-session vs LOSO gap per model (research question 2):
 
 ```bash
-uv run python scripts/run_statistics.py --input results/tables/loso_calibration_unaligned.csv
+uv run python scripts/run_statistics.py --input results/tables/within_session_classical.csv \
+  results/tables/loso_source_only_unaligned.csv results/tables/loso_calibration_unaligned.csv \
+  results/tables/loso_calibration_ea.csv
 uv run python scripts/generate_figures.py --input results/tables/within_session_classical.csv
 uv run python scripts/generate_report.py --input results/tables/loso_calibration_unaligned.csv
 ```
 
 Commands refuse to overwrite result files by default. Use `--overwrite` only when replacement is intentional. Check output filenames and protocol labels before comparing runs.
+
+## Models
+
+- **CSP + LDA:** 6 CSP components (log-variance), shrinkage LDA.
+- **Tangent space + LR:** OAS covariances, Riemannian tangent space, logistic regression (C = 1), matching MOABB's reference `TS+LR` pipeline. Feature standardisation is available (`standardize=True`) but off by default: in the planted-signal positive control it cut accuracy from 1.00 to 0.50.
+- **EEGNet:** Braindecode implementation, validation-only early stopping, five seeds.
 
 ## Metrics and statistics
 
@@ -120,4 +146,4 @@ This is an offline motor-imagery benchmark, not a clinically validated or real-t
 
 ## Citation and licence
 
-See `CITATION.cff` and `LICENSE`. Replace the provisional CITATION author placeholder with the actual maintainer attribution before publishing. Confirm dataset and software licence compatibility before redistributing any data or derivative artefacts.
+See `CITATION.cff` and `LICENSE`. Confirm dataset and software licence compatibility before redistributing any data or derivative artefacts.
