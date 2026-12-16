@@ -81,7 +81,8 @@ def _fit_one(
     fold_label = fold if fold is not None else "na"
     log_name = (
         f"{settings.get('run_id', 'untracked')}_{protocol}_S{subject:02d}_"
-        f"{session or 'all'}_fold{fold_label}_seed{seed}.csv"
+        f"{session or 'all'}_fold{fold_label}_seed{seed}"
+        f"{'_ea' if prepared_partitions is not None else ''}.csv"
     )
     log_path = Path("results/logs") / log_name
     trained = train_eegnet(model, fit_X, data.y[fit_idx], val_X, data.y[val_idx], cfg, log_path)
@@ -172,4 +173,7 @@ def run_eegnet_loso(
                         data, fold.train, fold.test, seed, settings, fold.protocol, fold.subject
                     )
                 )
-    return pd.DataFrame(rows)
+    result = pd.DataFrame(rows)
+    # Same column as the classical LOSO runner, so statistics never pool EA and non-EA rows.
+    result["alignment"] = "euclidean" if use_ea else "none"
+    return result

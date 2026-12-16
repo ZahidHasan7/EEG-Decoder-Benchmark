@@ -119,3 +119,17 @@ def test_moabb_reference_script_schema(config):
     assert list(summary.columns) == ["model", "subject", "accuracy"]
     assert set(summary.model) == {"csp_lda", "tangent_logistic"}
     assert sorted(summary.subject.unique()) == [1, 2]
+
+
+def test_eegnet_loso_rows_record_alignment(config, tmp_path, monkeypatch):
+    pytest.importorskip("torch")
+    pytest.importorskip("braindecode")
+    from eeg_decoder_benchmark.evaluation.eegnet import run_eegnet_loso
+
+    monkeypatch.chdir(tmp_path)  # training logs go to ./results/logs
+    data = _planted(config, n_subjects=3)
+    settings = {"epochs": 1, "batch_size": 32, "learning_rate": 1e-3, "patience": 1}
+    for use_ea, label in ((False, "none"), (True, "euclidean")):
+        result = run_eegnet_loso(data, 0.2, (11,), settings, use_ea)
+        assert set(result.alignment) == {label}
+        assert len(result) == 3

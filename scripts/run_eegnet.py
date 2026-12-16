@@ -21,7 +21,7 @@ def main():
     p.add_argument("--overwrite", action="store_true")
     a = p.parse_args()
     cfg = load_config(a.config)
-    out = Path(a.output or f"results/tables/eegnet_{a.protocol}.csv")
+    out = Path(a.output or f"results/tables/eegnet_{a.protocol}{'_ea' if a.ea else ''}.csv")
     summary_out = out.with_name(out.stem + "_seed_summary.csv")
     if (out.exists() or summary_out.exists()) and not a.overwrite:
         raise SystemExit(f"{out} or {summary_out} exists; pass --overwrite")
