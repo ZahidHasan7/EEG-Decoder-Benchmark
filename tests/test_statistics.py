@@ -14,3 +14,22 @@ def test_holm_correction():
     result = holm_correction([0.01, 0.04, 0.03])
     assert len(result["p_adjusted"]) == 3
     assert all(0 <= p <= 1 for p in result["p_adjusted"])
+
+
+def test_protocol_gap_detects_consistent_drop():
+    import pandas as pd
+
+    from eeg_decoder_benchmark.statistics.protocol_gap import protocol_gap_tests
+
+    rows = []
+    for subject in range(1, 10):
+        for _fold in range(5):
+            rows.append(("csp_lda", "within_session", subject, 0.75 + 0.01 * subject, None))
+        rows.append(("csp_lda", "loso_source_only", subject, 0.45 + 0.01 * subject, "none"))
+        rows.append(("csp_lda", "loso_source_only", subject, 0.90, "euclidean"))
+    frame = pd.DataFrame(rows, columns=["model", "protocol", "subject", "accuracy", "alignment"])
+    (result,) = protocol_gap_tests(frame)
+    assert result["model_b"] == "loso_source_only"
+    # EA rows are excluded, so the gap is exactly 0.30 for every subject.
+    assert abs(result["mean_paired_difference"] - 0.30) < 1e-9
+    assert result["p_value"] <= 2 / 2**9 + 1e-12

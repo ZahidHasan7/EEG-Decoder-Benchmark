@@ -8,6 +8,7 @@ import pandas as pd
 
 from eeg_decoder_benchmark.statistics.effect_sizes import holm_correction
 from eeg_decoder_benchmark.statistics.permutation import paired_sign_flip
+from eeg_decoder_benchmark.statistics.protocol_gap import protocol_gap_tests
 
 
 def main() -> None:
@@ -15,7 +16,8 @@ def main() -> None:
     parser.add_argument(
         "--input",
         required=True,
-        help="Combined results CSV; include all conditions to compare them",
+        nargs="+",
+        help="One or more result CSVs; they are concatenated so conditions can be compared",
     )
     parser.add_argument("--metric", default="accuracy")
     parser.add_argument("--group", default="protocol")
@@ -25,7 +27,11 @@ def main() -> None:
     output = Path(args.output)
     if output.exists() and not args.overwrite:
         raise SystemExit(f"{output} exists; pass --overwrite")
-    frame = pd.read_csv(args.input)
+    frame = pd.concat([pd.read_csv(path) for path in args.input], ignore_index=True)
+    if "alignment" in frame:
+        # Within-session tables have no alignment column; after concatenation their rows
+        # would be NaN and silently dropped by groupby. They are unaligned by definition.
+        frame["alignment"] = frame["alignment"].fillna("none")
     required = {"subject", "model", args.metric}
     if not required <= set(frame):
         raise SystemExit(f"Input needs columns: {sorted(required)}")
@@ -81,6 +87,9 @@ def main() -> None:
                             **test,
                         }
                     )
+    # Research question 2: within-session vs cross-subject, per model.
+    if "protocol" in frame and frame.protocol.nunique() > 1:
+        results.extend(protocol_gap_tests(frame, args.metric))
     correction = (
         holm_correction([row["p_value"] for row in results])
         if results
