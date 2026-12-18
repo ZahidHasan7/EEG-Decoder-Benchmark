@@ -90,19 +90,34 @@ def main() -> None:
     # Research question 2: within-session vs cross-subject, per model.
     if "protocol" in frame and frame.protocol.nunique() > 1:
         results.extend(protocol_gap_tests(frame, args.metric))
-    correction = (
-        holm_correction([row["p_value"] for row in results])
-        if results
-        else {"p_adjusted": [], "reject": []}
-    )
-    for row, adjusted, reject in zip(
-        results, correction["p_adjusted"], correction["reject"], strict=True
-    ):
-        row["p_holm"] = adjusted
-        row["reject_holm"] = reject
+    # One Holm family per research question (README). Each family is small enough that
+    # an effect seen in all 9 participants can survive correction (exact p = 2/512).
+    for row in results:
+        row["family"] = _family(row)
+    for family in sorted({row["family"] for row in results}):
+        members = [row for row in results if row["family"] == family]
+        correction = holm_correction([row["p_value"] for row in members])
+        for row, adjusted, reject in zip(
+            members, correction["p_adjusted"], correction["reject"], strict=True
+        ):
+            row["family_size"] = len(members)
+            row["p_holm"] = adjusted
+            row["reject_holm"] = reject if family != "exploratory" else None
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(results, indent=2))
     print(f"Wrote {len(results)} paired comparisons to {output}")
+
+
+def _family(row: dict) -> str:
+    """Map a comparison to its pre-specified research-question family."""
+    kind, protocol = row["comparison_type"], row["protocol"]
+    if kind == "decoder" and protocol == "within_session":
+        return "RQ1_within_session_decoders"
+    if kind == "protocol_gap" and row["model_b"] == "loso_source_only":
+        return "RQ2_within_vs_cross_subject"
+    if kind == "euclidean_alignment":
+        return "RQ3_euclidean_alignment"
+    return "exploratory"
 
 
 def _condition_groups(frame: pd.DataFrame, condition_columns: list[str]):

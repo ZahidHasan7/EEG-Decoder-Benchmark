@@ -19,6 +19,12 @@ def main():
     p.add_argument("--output")
     p.add_argument("--ea", action="store_true")
     p.add_argument("--overwrite", action="store_true")
+    p.add_argument(
+        "--subjects",
+        type=int,
+        nargs="+",
+        help="Run only these participants (diagnostic runs; write to a separate --output)",
+    )
     a = p.parse_args()
     cfg = load_config(a.config)
     out = Path(a.output or f"results/tables/eegnet_{a.protocol}{'_ea' if a.ea else ''}.csv")
@@ -27,7 +33,14 @@ def main():
         raise SystemExit(f"{out} or {summary_out} exists; pass --overwrite")
     manifest = out.with_suffix(".manifest.json")
     run_id = write_run_manifest(manifest, asdict(cfg), environment_metadata())
-    data = concatenate([load_cached_subject(cfg, s) for s in cfg.dataset.subjects])
+    subjects = a.subjects or list(cfg.dataset.subjects)
+    if a.subjects and not a.output:
+        raise SystemExit(
+            "--subjects needs an explicit --output so full-run tables are not replaced"
+        )
+    if a.protocol != "within_session" and len(subjects) < 2:
+        raise SystemExit("Cross-subject protocols need at least two participants")
+    data = concatenate([load_cached_subject(cfg, s) for s in subjects])
     settings = {
         "epochs": cfg.models.eegnet_epochs,
         "batch_size": cfg.models.eegnet_batch_size,
@@ -40,6 +53,8 @@ def main():
     if a.ea and a.protocol != "calibration":
         raise SystemExit("--ea is available only with --protocol calibration")
     if a.protocol == "within_session":
+        settings["epochs"] = cfg.models.eegnet_within_epochs
+        settings["patience"] = cfg.models.eegnet_within_patience
         result = run_eegnet_within_session(
             data,
             cfg.within_session.n_folds,

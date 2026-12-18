@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass, fields
+from dataclasses import MISSING, asdict, dataclass, fields
 from pathlib import Path
 
 import yaml
@@ -59,6 +59,10 @@ class ModelConfig:
     eegnet_weight_decay: float
     eegnet_patience: int
     ea_regularization: float
+    # Within-session folds have ~184 fitting trials (3 batches/epoch), so patience 15 stops
+    # training after a few dozen optimiser steps. These apply only to that protocol.
+    eegnet_within_epochs: int = 300
+    eegnet_within_patience: int = 50
 
 
 @dataclass(frozen=True)
@@ -84,9 +88,10 @@ class Config:
 
 def _build(cls: type, raw: dict, name: str):
     expected = {f.name for f in fields(cls)}
-    if set(raw) != expected:
+    required = {f.name for f in fields(cls) if f.default is MISSING}
+    if not required <= set(raw) <= expected:
         raise ValueError(
-            f"Section '{name}': missing {sorted(expected - set(raw))}, "
+            f"Section '{name}': missing {sorted(required - set(raw))}, "
             f"unknown {sorted(set(raw) - expected)}"
         )
     return cls(**{k: tuple(v) if isinstance(v, list) else v for k, v in raw.items()})
@@ -113,6 +118,8 @@ def load_config(path: str | Path) -> Config:
         raise ValueError("Classifier regularization and EEGNet learning rate must be positive")
     if config.models.eegnet_weight_decay < 0 or config.models.eegnet_batch_size < 1:
         raise ValueError("EEGNet weight decay must be non-negative and batch size positive")
+    if config.models.eegnet_within_epochs < 1 or config.models.eegnet_within_patience < 1:
+        raise ValueError("Within-session EEGNet epochs and patience must be positive")
     if config.models.eegnet_patience < 1 or config.models.ea_regularization <= 0:
         raise ValueError("EEGNet patience and EA regularization must be positive")
     if not 0 < config.cross_subject.calibration_fraction < 1:

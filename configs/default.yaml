@@ -31,6 +31,8 @@ models:
   eegnet_learning_rate: 0.001
   eegnet_weight_decay: 0.0001
   eegnet_patience: 15
+  eegnet_within_epochs: 300
+  eegnet_within_patience: 50
   ea_regularization: 0.000001
 paths:
   cache_dir: data_cache

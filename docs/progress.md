@@ -44,6 +44,9 @@ This checklist describes code presence, not successful execution or scientific r
 - [x] Within-session vs LOSO gap test per model (research question 2).
 - [x] Paired effect size, confidence interval and Holm correction helpers.
 - [x] Participant/protocol plots and confusion matrix utility.
+- [x] First full run (2026-12-18); classical results match MOABB exactly.
+- [ ] Re-run EEGNet within-session with the larger training budget (first run under-trained).
+- [x] Holm correction per research-question family.
 - [ ] Execute predeclared paired comparisons and inspect every figure.
 
 ## Week 18 — report and release

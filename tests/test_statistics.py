@@ -33,3 +33,29 @@ def test_protocol_gap_detects_consistent_drop():
     # EA rows are excluded, so the gap is exactly 0.30 for every subject.
     assert abs(result["mean_paired_difference"] - 0.30) < 1e-9
     assert result["p_value"] <= 2 / 2**9 + 1e-12
+
+
+def test_statistics_families_keep_research_questions_separate():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "run_statistics.py"
+    spec = importlib.util.spec_from_file_location("run_statistics", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    family = module._family
+    assert family({"comparison_type": "decoder", "protocol": "within_session"}) == (
+        "RQ1_within_session_decoders"
+    )
+    assert family(
+        {"comparison_type": "protocol_gap", "protocol": "x", "model_b": "loso_source_only"}
+    ) == ("RQ2_within_vs_cross_subject")
+    assert family({"comparison_type": "euclidean_alignment", "protocol": "x"}) == (
+        "RQ3_euclidean_alignment"
+    )
+    assert family({"comparison_type": "decoder", "protocol": "loso_source_only"}) == "exploratory"
+
+
+def test_config_within_session_eegnet_budget(config):
+    assert config.models.eegnet_within_epochs >= config.models.eegnet_epochs
+    assert config.models.eegnet_within_patience > config.models.eegnet_patience
